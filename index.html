@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f2942">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Antalya Kaleiçi Eco-Guide</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+  :root {
+    --bg-dark: #0f2942;
+    --bg-surface: #163757;
+    --text-light: #f8fafc;
+    --text-muted: #cbd5e1;
+    --accent: #38bdf8;
+    --c1: #dc2626;
+    --c2: #0d9488;
+    --c3: #ea580c;
+    --c4: #92400e;
+    --c5: #7c3aed;
+    --green: #16a34a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    background: var(--bg-dark);
+    color: var(--text-light);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .app-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    width: 100%;
+    max-width: 100vw;
+    overflow: hidden;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Top Material App Bar */
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, #0b1f33 0%, #133556 100%);
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    flex-shrink: 0;
+    gap: 8px;
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+  .brand-title {
+    font-size: 0.96rem;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+  .brand-sub {
+    font-size: 0.68rem;
+    color: #93c5fd;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .progress-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+  .progress-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 8px #4ade80;
+  }
+
+  /* Interactive Map Stage */
+  .map-viewport {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    overflow: hidden;
+    background: radial-gradient(circle at center, #1c446b 0%, #0d2238 100%);
+  }
+
+  .map-frame {
+    position: relative;
+    width: min(calc(100vw - 16px), calc(100dvh - 164px));
+    max-width: 680px;
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+    border: 2px solid rgba(255,255,255,0.18);
+    background: #cbe5f5;
+  }
+
+  .map-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  /* Clickable Landmark Hotspots (exact % coordinates on 1024x1024 map) */
+  .hotspot {
+    position: absolute;
+    background: transparent;
+    border: 2px solid transparent;
+    border-radius: 14px;
+    cursor: pointer;
+    z-index: 10;
+    transition: transform 0.14s ease, background-color 0.16s ease, border-color 0.16s ease;
+    padding: 0;
+  }
+
+  .hotspot:active,
+  .hotspot:focus-visible {
+    transform: scale(0.97);
+    background: rgba(255, 255, 255, 0.22);
+    border-color: rgba(255, 255, 255, 0.85);
+    outline: none;
+  }
+
+  @media (hover: hover) {
+    .hotspot:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.7);
+    }
+  }
+
+  /* Subtle Pulsing Marker Cue centered on each circular icon */
+  .pulse-ring {
+    position: absolute;
+    width: 9.5%;
+    height: 9.5%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .pulse-ring::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 3px solid var(--ring-color, #ffffff);
+    animation: mapPulse 2.3s infinite ease-out;
+    opacity: 0;
+  }
+
+  @keyframes mapPulse {
+    0% { transform: scale(0.88); opacity: 0.85; }
+    80% { transform: scale(1.32); opacity: 0; }
+    100% { transform: scale(1.32); opacity: 0; }
+  }
+
+  /* Visited Green Check Badge */
+  .visited-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--green);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 900;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    border: 2px solid #ffffff;
+    pointer-events: none;
+  }
+  .hotspot.visited .visited-badge {
+    display: flex;
+  }
+
+  /* Bottom Quick-Access Stop Dock */
+  .bottom-dock {
+    flex-shrink: 0;
+    width: 100%;
+    max-width: 100vw;
+    background: #0b1f33;
+    border-top: 1px solid rgba(255,255,255,0.1);
+    padding: 8px 8px 10px 8px;
+    overflow: hidden;
+  }
+  .dock-hint {
+    text-align: center;
+    font-size: 0.7rem;
+    color: #94a3b8;
+    margin-bottom: 6px;
+  }
+  .dock-scroll {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .dock-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #173452;
+    color: #f1f5f9;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease;
+  }
+  .dock-btn:active { transform: scale(0.95); }
+  .dock-num {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    color: #ffffff;
+    font-size: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+  }
+  .dock-btn.visited {
+    border-color: #4ade80;
+    background: #143d33;
+  }
+
+  /* Full-Screen Native-Style Video Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 16, 28, 0.92);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    animation: fadeIn 0.18s ease-out;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal-card {
+    width: 100%;
+    max-width: 560px;
+    max-height: 94dvh;
+    background: #10253b;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: #0b1b2c;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    gap: 10px;
+  }
+  .modal-badge {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    color: #ffffff;
+    margin-bottom: 3px;
+  }
+  .modal-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.2;
+  }
+  .modal-era {
+    font-size: 0.75rem;
+    color: #93c5fd;
+  }
+
+  .close-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.08);
+    color: #ffffff;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .close-btn:active { background: rgba(255,255,255,0.2); }
+
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    background: #000000;
+    flex-shrink: 0;
+  }
+  .video-wrap video {
+    width: 100%;
+    max-height: 60dvh;
+    display: block;
+    background: #000000;
+  }
+
+  .modal-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px 14px 12px 14px;
+    background: #0b1b2c;
+    border-top: 1px solid rgba(255,255,255,0.1);
+  }
+  .nav-btn {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: #173452;
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .nav-btn.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+  }
+  .nav-btn:active { opacity: 0.85; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Bar -->
+  <header class="top-bar">
+    <div class="brand">
+      <div class="brand-title">Antalya Kaleiçi Eco-Guide</div>
+      <div class="brand-sub">Tap any stop on the map to play audio-visual story</div>
+    </div>
+    <div class="progress-pill" id="progressPill">
+      <span class="progress-dot"></span>
+      <span id="progressText">0 / 5 Visited</span>
+    </div>
+  </header>
+
+  <!-- Main Map Screen -->
+  <main class="map-viewport">
+    <div class="map-frame" id="mapFrame">
+      <img class="map-img" src="uygulama_haritasi_en.jpeg" alt="Antalya Kaleiçi Interactive Walking Route Map">
+
+      <!-- Subtle pulsing rings centered on the 5 landmark icons -->
+      <div class="pulse-ring" style="left:41.8%; top:87.8%; --ring-color:#dc2626;"></div>
+      <div class="pulse-ring" style="left:33.4%; top:41.5%; --ring-color:#0d9488;"></div>
+      <div class="pulse-ring" style="left:28.0%; top:23.0%; --ring-color:#ea580c;"></div>
+      <div class="pulse-ring" style="left:41.2%; top:12.0%; --ring-color:#92400e;"></div>
+      <div class="pulse-ring" style="left:80.8%; top:34.0%; --ring-color:#7c3aed;"></div>
+
+      <!-- Exact clickable hotspots covering icon + label + [CLICK] button -->
+      <button class="hotspot" data-stop="0" aria-label="1. Hıdırlık Tower"
+              style="left:17.5%; top:82.0%; width:29.5%; height:12.0%;">
+        <span class="visited-badge">✓</span>
+      </button>
+
+      <button class="hotspot" data-stop="1" aria-label="2. Old Harbor (Marina)"
+              style="left:28.0%; top:36.2%; width:26.8%; height:11.2%;">
+        <span class="visited-badge">✓</span>
+      </button>
+
+      <button class="hotspot" data-stop="2" aria-label="3. Clock Tower"
+              style="left:22.5%; top:17.5%; width:28.5%; height:11.5%;">
+        <span class="visited-badge">✓</span>
+      </button>
+
+      <button class="hotspot" data-stop="3" aria-label="4. Yivli Minaret"
+              style="left:18.2%; top:5.5%; width:29.0%; height:11.5%;">
+        <span class="visited-badge">✓</span>
+      </button>
+
+      <button class="hotspot" data-stop="4" aria-label="5. Hadrian's Gate (Üçkapılar)"
+              style="left:56.2%; top:28.5%; width:30.8%; height:11.5%;">
+        <span class="visited-badge">✓</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- Quick-Jump Bottom Dock -->
+  <nav class="bottom-dock" aria-label="Walking Route Stops">
+    <div class="dock-hint">Tap a button on the map or pick a stop below</div>
+    <div class="dock-scroll" id="dockScroll"></div>
+  </nav>
+</div>
+
+<!-- Full-Screen Video Modal -->
+<div class="modal-backdrop" id="videoModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div>
+        <span class="modal-badge" id="modalBadge">STOP 1 OF 5</span>
+        <div class="modal-title" id="modalTitle">1. Hıdırlık Tower</div>
+        <div class="modal-era" id="modalEra">2nd Century AD • Roman Period</div>
+      </div>
+      <button class="close-btn" id="closeModalBtn" aria-label="Close video">✕</button>
+    </div>
+
+    <div class="video-wrap">
+      <video id="guideVideo" controls playsinline preload="metadata"></video>
+    </div>
+
+    <div class="modal-nav">
+      <button class="nav-btn" id="prevStopBtn" type="button">← Previous Stop</button>
+      <button class="nav-btn primary" id="nextStopBtn" type="button">Next Stop →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STOPS = [
+  {
+    id: 0,
+    num: 1,
+    shortName: "Hıdırlık Tower",
+    title: "1. Hıdırlık Tower",
+    era: "2nd Century AD • Roman Period",
+    color: "#dc2626",
+    video: "videos/hidirlik_tower.mp4",
+    script: "Welcome to the edge of Kaleiçi, where the old town meets the endless blue Mediterranean: Hıdırlık Tower! Imagine standing right here almost two thousand years ago. Roman builders raised this fourteen-meter stone tower in the second century AD. Historians believe it first served as a grand tomb for a Roman senator before becoming a coastal fortress and lighthouse for passing ships. Take a close look at the walls in front of you. Do you see how the square base supports a round upper tower? Now, turn toward the sea and look out over the cliffs and the Beydağları mountains across the bay. Pause for a quiet photo by the park, breathe the salty breeze, and follow the stone stairs down to Antalya's Old Harbor. Enjoy the view!"
+  },
+  {
+    id: 1,
+    num: 2,
+    shortName: "Old Harbor",
+    title: "2. Old Harbor (Marina)",
+    era: "2nd Century BC • Hellenistic–Ottoman",
+    color: "#0d9488",
+    video: "videos/old_harbor.mp4",
+    script: "Welcome down to Antalya's Old Harbor, the historic heart of sea trade since the 2nd century BC! Imagine wooden ships filling this quiet natural bay two thousand years ago. When King Attalos the Second founded the city as Attaleia, this harbor sheltered Roman, Byzantine, and Ottoman ships from Mediterranean storms. For centuries, silk, spices, and timber crossed these very stone docks. Look down at the bright blue water! Today, colorful wooden boats rock gently where ancient galleys once dropped anchor. Listen to the soft waves and seagulls overhead. Before you leave, choose a cozy cafe facing the sea, order hot Turkish tea or rich Turkish coffee, and watch the golden sunset paint the bay. Let this calm sea air stay with you!"
+  },
+  {
+    id: 2,
+    num: 3,
+    shortName: "Clock Tower",
+    title: "3. Clock Tower (Cumhuriyet Square)",
+    era: "1901 • Ottoman Period",
+    color: "#ea580c",
+    video: "videos/clock_tower.mp4",
+    script: "Welcome to lively Kalekapısı Square and the historic Antalya Clock Tower! Imagine hearing its loud bell echo over these busy streets more than a hundred years ago. Local builders raised this rough-stone tower in 1901 to honor Ottoman Sultan Abdulhamid the Second. It sits right on top of a huge five-sided bastion from the ancient city walls. Long ago, this exact spot served as the main guarded gate of old Antalya. Now, look up high! Do you see the four clock faces and the iron bell at the very top? When you finish, step just around the corner into the historic Dönerciler Çarşısı. Follow the rich smell of sizzling kebabs to taste authentic local döner and hot Turkish tea. Enjoy your meal!"
+  },
+  {
+    id: 3,
+    num: 4,
+    shortName: "Yivli Minaret",
+    title: "4. Yivli Minaret",
+    era: "13th Century • Seljuk Period",
+    color: "#92400e",
+    video: "videos/yivli_minaret.mp4",
+    script: "Welcome to the bright symbol of Antalya: the Yivli Minaret, or Fluted Minaret! Imagine seeing this thirty-eight-meter red brick tower rise proudly over the old skyline for eight hundred years. Seljuk Sultan Alaeddin Keykubad built it in the 13th century. Take a close look at its tall shaft! Do you see the eight half-round flutes shining with blue-green tiles under the warm sun? Right beside it stands a six-domed mosque, which once served as an earlier Byzantine church. When you finish here, cross the street and treat yourself to fresh Turkish ice cream and sweet lokum. Then wander into the nearby historic han to pick up special handmade souvenirs. Have a lovely time!"
+  },
+  {
+    id: 4,
+    num: 5,
+    shortName: "Hadrian's Gate",
+    title: "5. Hadrian's Gate (Üçkapılar)",
+    era: "130 AD • Roman Period",
+    color: "#7c3aed",
+    video: "videos/hadrianus_gate.mp4",
+    script: "Hello and welcome to Hadrian's Gate, locally known as Üçkapılar! Imagine standing before a grand white marble arch that has greeted travelers for nearly two thousand years. Roman builders raised this triple gate in 130 AD to honor Emperor Hadrian during his visit. It once served as the proudest entrance to the ancient city. Take a close look at the three tall arches and the rich flower carvings overhead. Now, look down right beneath your feet under the glass bridge. Do you see those deep grooves in the stone? Those are actual wheel tracks from Roman carts and chariots! Step through into Kaleiçi's charming, winding streets. Feel its warm local spirit and browse tiny historic shops for handmade gifts. Enjoy your walk!"
+  }
+];
+
+let currentStop = 0;
+let visitedSet = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem('kaleici_visited') || '[]');
+  saved.forEach((id) => visitedSet.add(id));
+} catch (e) {}
+
+const modal = document.getElementById('videoModal');
+const videoEl = document.getElementById('guideVideo');
+const modalBadge = document.getElementById('modalBadge');
+const modalTitle = document.getElementById('modalTitle');
+const modalEra = document.getElementById('modalEra');
+const progressText = document.getElementById('progressText');
+const dockScroll = document.getElementById('dockScroll');
+
+function buildDock() {
+  dockScroll.innerHTML = '';
+  STOPS.forEach((stop) => {
+    const btn = document.createElement('button');
+    btn.className = 'dock-btn' + (visitedSet.has(stop.id) ? ' visited' : '');
+    btn.type = 'button';
+    btn.innerHTML = `<span class="dock-num" style="background:${stop.color};">${visitedSet.has(stop.id) ? '✓' : stop.num}</span><span>${stop.shortName}</span>`;
+    btn.addEventListener('click', () => openStop(stop.id));
+    dockScroll.appendChild(btn);
+  });
+}
+
+function updateVisitedUI() {
+  document.querySelectorAll('.hotspot').forEach((el) => {
+    const id = Number(el.dataset.stop);
+    el.classList.toggle('visited', visitedSet.has(id));
+  });
+  progressText.textContent = `${visitedSet.size} / ${STOPS.length} Visited`;
+  buildDock();
+}
+
+function openStop(idx, pushHist = true) {
+  currentStop = (idx + STOPS.length) % STOPS.length;
+  const stop = STOPS[currentStop];
+
+  visitedSet.add(stop.id);
+  try { localStorage.setItem('kaleici_visited', JSON.stringify([...visitedSet])); } catch (e) {}
+  updateVisitedUI();
+
+  modalBadge.textContent = `STOP ${stop.num} OF ${STOPS.length}`;
+  modalBadge.style.background = stop.color;
+  modalTitle.textContent = stop.title;
+  modalEra.textContent = stop.era;
+
+  videoEl.pause();
+  videoEl.src = stop.video;
+  videoEl.load();
+
+  if (!modal.classList.contains('open')) {
+    modal.classList.add('open');
+    if (pushHist && history.pushState) {
+      history.pushState({ modalOpen: true }, '');
+    }
+  }
+
+  const playPromise = videoEl.play();
+  if (playPromise && typeof playPromise.catch === 'function') {
+    playPromise.catch(() => {});
+  }
+}
+
+function closeModal(fromPopState = false) {
+  if (!modal.classList.contains('open')) return;
+  videoEl.pause();
+  videoEl.removeAttribute('src');
+  videoEl.load();
+  modal.classList.remove('open');
+  if (!fromPopState && history.state && history.state.modalOpen) {
+    history.back();
+  }
+}
+
+// Wire map hotspots
+document.querySelectorAll('.hotspot').forEach((btn) => {
+  btn.addEventListener('click', () => openStop(Number(btn.dataset.stop)));
+});
+
+document.getElementById('closeModalBtn').addEventListener('click', () => closeModal(false));
+modal.addEventListener('click', (e) => {
+  if (e.target === modal) closeModal(false);
+});
+document.getElementById('prevStopBtn').addEventListener('click', () => openStop(currentStop - 1, false));
+document.getElementById('nextStopBtn').addEventListener('click', () => openStop(currentStop + 1, false));
+
+// Handle Android hardware Back button cleanly
+window.addEventListener('popstate', () => {
+  if (modal.classList.contains('open')) {
+    closeModal(true);
+  }
+});
+
+// Register Service Worker for offline PWA install on Android Chrome
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+updateVisitedUI();
+const urlStop = new URLSearchParams(location.search).get('stop');
+if (urlStop !== null && !Number.isNaN(Number(urlStop))) {
+  openStop(Number(urlStop), false);
+}
+</script>
+</body>
+</html>
